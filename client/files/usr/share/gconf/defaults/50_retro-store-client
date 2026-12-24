@@ -1,0 +1,4 @@
+# Send apt:// links to the retro store. Overrides the default from apturl.
+/desktop/gnome/url-handlers/apt/command retro-store-install "%s"
+/desktop/gnome/url-handlers/apt/enabled true
+/desktop/gnome/url-handlers/apt/needs_terminal false

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}{{ categories[slug] }} - {{ site_name }}{% endblock %}
+{% block path %} <span>&rsaquo;</span> {{ categories[slug] }}{% endblock %}
+{% block main %}
+<h1>{{ categories[slug] }}</h1>
+{% if apps %}
+{{ ui.app_rows(catalog, apps, ratings) }}
+{{ ui.pager(page, pages) }}
+{% else %}
+<p>There is nothing in this department yet.</p>
+{% endif %}
+{% if hidden %}
+<p class="more"><a href="{{ url_for('category', codename=catalog.codename, slug=slug, technical=1) }}">Show {{ hidden }} technical item{{ '' if hidden == 1 else 's' }}</a></p>
+{% elif technical %}
+<p class="more"><a href="{{ url_for('category', codename=catalog.codename, slug=slug) }}">Hide technical items</a></p>
+{% endif %}
+{% endblock %}
+{% block status %}{{ total }} item{{ '' if total == 1 else 's' }} in {{ categories[slug] }}{% endblock %}

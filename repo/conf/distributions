@@ -1,0 +1,63 @@
+# One stanza per Ubuntu release. Blank lines separate stanzas.
+#
+# DebIndices is the line that matters most for old clients. It publishes
+# Packages uncompressed, .gz and .bz2, and nothing newer: the apt in 8.04 and
+# 10.04 cannot read .xz or .zst indexes.
+#
+# There is deliberately no ValidFor line. It would add a Valid-Until date to
+# Release, and these machines often boot with a wrong clock (dead CMOS battery).
+#
+# "SignWith: yes" means the default key in the gnupghome set in conf/options.
+# scripts/gen-key.sh pins that default to the RSA archive key.
+
+Origin: RetroUbuntu
+Label: Retro Ubuntu Archive
+Suite: lucid
+Codename: lucid
+Version: 10.04
+Architectures: i386 amd64 source
+Components: main universe retro-extras
+Description: Retro Ubuntu archive for 10.04 LTS (Lucid Lynx)
+DebIndices: Packages Release . .gz .bz2
+DscIndices: Sources Release .gz .bz2
+SignWith: yes
+Update: lucid-release lucid-updates lucid-security
+
+Origin: RetroUbuntu
+Label: Retro Ubuntu Archive
+Suite: hardy
+Codename: hardy
+Version: 8.04
+Architectures: i386 amd64 source
+Components: main universe retro-extras
+Description: Retro Ubuntu archive for 8.04 LTS (Hardy Heron)
+DebIndices: Packages Release . .gz .bz2
+DscIndices: Sources Release .gz .bz2
+SignWith: yes
+Update: hardy-release hardy-updates hardy-security
+
+Origin: RetroUbuntu
+Label: Retro Ubuntu Archive
+Suite: precise
+Codename: precise
+Version: 12.04
+Architectures: i386 amd64 source
+Components: main universe retro-extras
+Description: Retro Ubuntu archive for 12.04 LTS (Precise Pangolin)
+DebIndices: Packages Release . .gz .bz2
+DscIndices: Sources Release .gz .bz2
+SignWith: yes
+Update: precise-release precise-updates precise-security
+
+Origin: RetroUbuntu
+Label: Retro Ubuntu Archive
+Suite: trusty
+Codename: trusty
+Version: 14.04
+Architectures: i386 amd64 source
+Components: main universe retro-extras
+Description: Retro Ubuntu archive for 14.04 LTS (Trusty Tahr)
+DebIndices: Packages Release . .gz .bz2
+DscIndices: Sources Release .gz .bz2
+SignWith: yes
+Update: trusty-release trusty-updates trusty-security

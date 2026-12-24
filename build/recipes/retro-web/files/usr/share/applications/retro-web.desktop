@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Retro Web
+GenericName=Web Browser for HTTPS Sites
+Comment=Open today's websites in this version of Firefox
+Exec=retro-web %u
+Icon=web-browser
+Terminal=false
+StartupNotify=true
+Categories=GNOME;GTK;Network;WebBrowser;

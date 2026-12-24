@@ -1,0 +1,4 @@
+# reprepro reads this as if every line were a command-line option.
+verbose
+outdir /srv/retro-store/www/ubuntu
+gnupghome /srv/retro-store/gnupg

@@ -1,0 +1,55 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ site_name }}{% endblock %}</title>
+<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='style.css') }}">
+<link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='img/bag.png') }}">
+<script type="text/javascript" src="{{ url_for('static', filename='store.js') }}"></script>
+</head>
+<body>
+<div id="window">
+  <div id="titlebar"><img src="{{ url_for('static', filename='img/window-buttons.png') }}" width="60" height="18" alt=""> {{ site_name }}</div>
+{% if catalog %}
+  <div id="toolbar">
+    <form id="search" method="get" action="{{ url_for('search', codename=catalog.codename) }}">
+      <div><label for="q">Search</label> <input type="text" id="q" name="q" size="24" maxlength="80" value="{{ query|default('') }}"> <input type="submit" value="Go"></div>
+    </form>
+    <div id="path"><a href="{{ url_for('home', codename=catalog.codename) }}">Get Software</a>{% block path %}{% endblock %}</div>
+    <div class="clear"></div>
+  </div>
+  <div id="columns">
+    <div id="side">
+      <h2>Departments</h2>
+      <ul>
+{% for key, label in categories.items() %}
+        <li><a href="{{ url_for('category', codename=catalog.codename, slug=key) }}"{% if key == slug|default('') %} class="here"{% endif %}><img src="{{ url_for('static', filename='img/cat-' ~ key ~ '.png') }}" width="22" height="22" alt=""> {{ label }}</a></li>
+{% endfor %}
+      </ul>
+      <h2>Your computer</h2>
+      <ul>
+        <li><a href="{{ url_for('setup', codename=catalog.codename) }}"{% if request.endpoint == 'setup' %} class="here"{% endif %}><img src="{{ url_for('static', filename='img/bag.png') }}" width="22" height="22" alt=""> Set up this store</a></li>
+      </ul>
+{% if releases|length > 1 %}
+      <h2>Ubuntu release</h2>
+      <ul>
+{% for code in releases %}
+        <li><a href="{{ url_for('home', codename=code) }}"{% if code == catalog.codename %} class="here"{% endif %}>{{ all_releases[code][0] }}</a></li>
+{% endfor %}
+      </ul>
+{% endif %}
+    </div>
+    <div id="main">
+{% block main %}{% endblock %}
+    </div>
+    <div class="clear"></div>
+  </div>
+  <div id="status">{% block status %}{{ catalog.visible|length }} items available for Ubuntu {{ catalog.version }} ({{ catalog.nickname }}){% endblock %}</div>
+{% else %}
+  <div id="plain">{{ self.main() }}</div>
+{% endif %}
+</div>
+<div id="footer">An independent community project. Not affiliated with or endorsed by Canonical. Ubuntu is a trademark of Canonical Ltd.</div>
+</body>
+</html>

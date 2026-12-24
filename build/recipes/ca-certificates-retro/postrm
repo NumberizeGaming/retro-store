@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+CONF=/etc/ca-certificates.conf
+if [ "$1" = remove ] && [ -f "$CONF" ]; then
+    TMP="$(mktemp)"
+    grep -vE '^!?retro/' "$CONF" > "$TMP" || true
+    cat "$TMP" > "$CONF"
+    rm -f "$TMP"
+    if which update-ca-certificates >/dev/null 2>&1; then
+        update-ca-certificates --fresh
+    fi
+fi

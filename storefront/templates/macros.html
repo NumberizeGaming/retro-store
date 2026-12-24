@@ -1,0 +1,39 @@
+{% macro stars(rating) %}
+{% if rating %}
+{% set rounded = (rating[0] * 2)|round|int %}
+<span class="stars"><img src="{{ url_for('static', filename='img/stars-%02d.png' % rounded) }}" width="80" height="16" alt="{{ '%.1f'|format(rating[0]) }} out of 5 stars"> <small>({{ rating[1] }})</small></span>
+{% endif %}
+{% endmacro %}
+
+{% macro app_rows(catalog, apps, ratings) %}
+<table class="apps" cellspacing="0" cellpadding="0">
+{% for app in apps %}
+<tr{% if loop.index is even %} class="alt"{% endif %}>
+  <td class="icon"><a href="{{ url_for('details', codename=catalog.codename, package=app.package) }}"><img src="{{ app.icon }}" width="32" height="32" alt=""></a></td>
+  <td><a class="name" href="{{ url_for('details', codename=catalog.codename, package=app.package) }}">{{ app.name }}</a>{% if app.is_retro %} <span class="tag">Retro build</span>{% endif %}<br>{{ app.summary }}</td>
+  <td class="rate">{{ stars(ratings.get(app.package)) }}</td>
+</tr>
+{% endfor %}
+</table>
+{% endmacro %}
+
+{% macro pager(page, pages) %}
+{% if pages > 1 %}
+{% set args = request.args.to_dict() %}
+{% set _ = args.pop('page', None) %}
+<p class="pager">
+{% if page > 1 %}<a href="{{ url_for(request.endpoint, page=page - 1, **dict(request.view_args, **args)) }}">Previous</a>{% endif %}
+ Page {{ page }} of {{ pages }}
+{% if page < pages %}<a href="{{ url_for(request.endpoint, page=page + 1, **dict(request.view_args, **args)) }}">Next</a>{% endif %}
+</p>
+{% endif %}
+{% endmacro %}
+
+{# A command to copy. Long ones wrap on screen and are still copied as one line. #}
+{% macro command(text, id='') %}
+{% if text|length > 70 %}
+<textarea{% if id %} id="{{ id }}"{% endif %} class="command" rows="2" cols="60" readonly>{{ text }}</textarea>
+{%- else %}
+<input type="text"{% if id %} id="{{ id }}"{% endif %} class="command" readonly value="{{ text }}">
+{%- endif %}
+{% endmacro %}

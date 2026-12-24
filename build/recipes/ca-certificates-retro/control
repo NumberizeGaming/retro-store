@@ -1,0 +1,15 @@
+Maintainer: Retro Ubuntu App Store <archive@retro.example.org>
+Section: misc
+Priority: optional
+Depends: ca-certificates, openssl
+Homepage: https://curl.se/docs/caextract.html
+Retro-Name: Modern Root Certificates
+Retro-Category: retro-patches
+Retro-Summary: The current list of trusted certificate authorities
+Retro-Note: Firefox keeps its own list of certificates, so this does not change what Firefox trusts.
+Description: today's root certificates for old Ubuntu releases
+ The last list of trusted certificate authorities for Ubuntu 10.04 dates from 2014.
+ Many of those have expired, and newer ones such as Let's Encrypt's are missing.
+ .
+ This adds the current list from Mozilla next to the old one. Remove the package
+ to go back.

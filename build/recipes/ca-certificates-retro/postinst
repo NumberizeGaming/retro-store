@@ -1,0 +1,16 @@
+#!/bin/sh
+# /etc/ca-certificates.conf lists the certificates in use, one per line. A line
+# starting with "!" is one the administrator switched off, so leave those alone.
+set -e
+CONF=/etc/ca-certificates.conf
+if [ "$1" = configure ]; then
+    TMP="$(mktemp)"
+    grep -v '^retro/' "$CONF" > "$TMP" || true
+    for cert in /usr/share/ca-certificates/retro/*.crt; do
+        name="retro/${cert##*/}"
+        grep -qxF "!$name" "$TMP" || echo "$name" >> "$TMP"
+    done
+    cat "$TMP" > "$CONF"
+    rm -f "$TMP"
+    update-ca-certificates --fresh
+fi

@@ -1,0 +1,6 @@
+# Packages to mirror for Ubuntu 8.04. Starter list: add what you need.
+ca-certificates
+openssl
+gnupg
+wget
+curl

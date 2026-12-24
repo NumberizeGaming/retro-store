@@ -1,0 +1,38 @@
+#!/bin/sh
+# Switch the software sources over to the retro archive, or back again.
+#   sources enable | disable
+#
+# Dead lines are commented out with a marker instead of being deleted, so that
+# "disable" restores exactly those lines and keeps any edits made in between.
+set -e
+. /usr/share/retro-store/settings
+LIST=/etc/apt/sources.list
+OURS=/etc/apt/sources.list.d/retro-store.list
+MARK='#retro-store# '
+
+# These hosts no longer carry this release. The installation CD is included
+# because apt would otherwise stop and ask for the disc.
+DEAD='(cdrom:|https?://(([a-z]{2}\.)?archive\.ubuntu\.com|security\.ubuntu\.com|archive\.canonical\.com)/)'
+
+rewrite() { # sed arguments. Keeps the file's owner and permissions.
+    [ -f "$LIST" ] || return 0
+    TMP="$(mktemp)"
+    sed -r "$@" "$LIST" > "$TMP"
+    cat "$TMP" > "$LIST"
+    rm -f "$TMP"
+}
+
+case "$1" in
+    enable)
+        CODENAME="$(. /etc/lsb-release && echo "$DISTRIB_CODENAME")"
+        BACKUP="$LIST.before-retro-store"
+        if [ -f "$LIST" ] && [ ! -e "$BACKUP" ]; then cp -p "$LIST" "$BACKUP"; fi
+        rewrite -e "s@^[[:space:]]*(deb(-src)?[[:space:]]+(\[[^]]*\][[:space:]]*)?$DEAD)@$MARK\1@"
+        echo "deb http://$HOST/ubuntu $CODENAME main universe retro-extras" > "$OURS"
+        ;;
+    disable)
+        rewrite -e "s@^$MARK@@"
+        rm -f "$OURS"
+        ;;
+    *)  echo "usage: $0 enable|disable" >&2; exit 2 ;;
+esac

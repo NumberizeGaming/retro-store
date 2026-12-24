@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Set up this store - {{ site_name }}{% endblock %}
+{% block path %} <span>&rsaquo;</span> Set up this store{% endblock %}
+{% block main %}
+<h1>Set up this store on Ubuntu {{ catalog.version }}</h1>
+{% if client %}
+<h2>The quick way</h2>
+<p>Download the client package and open it. It adds this repository, its signing key and the Install buttons.</p>
+<p><a class="button" href="http://{{ host }}/ubuntu/{{ client.stanza['Filename'] }}">Download retro-store-client</a></p>
+<div class="clear"></div>
+<p><small>To check the download, run <strong>sha256sum</strong> on it. It must print:<br>
+{{ client.stanza['SHA256'] }}</small></p>
+<h2>Or by hand</h2>
+{% endif %}
+<p>Open <strong>Applications &rsaquo; Accessories &rsaquo; Terminal</strong> and run these commands, one at a time.</p>
+<ol>
+  <li>Keep a copy of your current software sources, then point apt at this repository.<br>
+    {{ ui.command("sudo cp /etc/apt/sources.list /etc/apt/sources.list.before-retro") }}
+    {{ ui.command('echo "deb http://%s/ubuntu %s main universe retro-extras" | sudo tee /etc/apt/sources.list'|format(host, catalog.codename)) }}</li>
+  <li>Trust the key that signs it.<br>
+    {{ ui.command("wget -O - http://%s/ubuntu/retro-archive-keyring.asc | sudo apt-key add -"|format(host)) }}</li>
+  <li>Fetch the package lists.<br>
+    {{ ui.command("sudo apt-get update") }}</li>
+</ol>
+<h2>Check the key</h2>
+{% if fingerprint %}
+<p>Ubuntu {{ catalog.version }} has to fetch the key over plain HTTP, so check that nobody changed it on the way. Run:</p>
+<p>{{ ui.command("apt-key finger") }}</p>
+<p>The key you just added must show this fingerprint:</p>
+<p class="fingerprint">{{ fingerprint }}</p>
+<p>For a real comparison, open <strong>https://{{ host }}{{ url_for('setup', codename=catalog.codename) }}</strong> on a phone or an up-to-date computer and read the fingerprint there.</p>
+{% else %}
+<p class="warn">The signing key has not been published yet.</p>
+{% endif %}
+{% if extras %}
+<h2>Optional extras</h2>
+<p>These help Ubuntu {{ catalog.version }} with today's internet. Set up the store first, then install the ones you want.</p>
+<ul id="extras">
+{% for item in extras %}
+  <li><a href="{{ url_for('details', codename=catalog.codename, package=item.package) }}"><strong>{{ item.name }}</strong></a>
+    (<a href="apt://{{ item.package }}">install</a>)<br>{{ item.summary }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+<h2>Good to know</h2>
+<p>Ubuntu {{ catalog.version }} no longer gets security updates from Ubuntu. Use it for fun and for old hardware, and keep passwords and banking on something newer.</p>
+{% endblock %}

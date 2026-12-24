@@ -1,0 +1,109 @@
+/* Layout is CSS 2.1 only: floats and tables, so Firefox 3.6, Chromium 5 and
+   even links2 get a usable page. Rounded corners and gradients are extras. */
+
+body { margin: 0; padding: 18px 12px; background: #5e2750 url(img/wallpaper.png) repeat-x 0 0;
+       color: #3c3b37; font: 13px/1.45 "DejaVu Sans", Ubuntu, "Bitstream Vera Sans", Verdana, sans-serif; }
+img { border: 0; }
+a { color: #b83c0c; }
+a:hover { color: #dd4814; }
+h1 { margin: 0 0 6px; font-size: 20px; font-weight: normal; line-height: 1.25; }
+h2 { margin: 22px 0 8px; font-size: 14px; }
+p { margin: 0 0 10px; }
+small { font-size: 11px; color: #6b6862; }
+.clear { clear: both; height: 0; font-size: 0; line-height: 0; }
+
+/* The window, in Lucid's Ambiance theme */
+#window { max-width: 980px; margin: 0 auto; background: #f2f1f0; border: 1px solid #2f2e2a;
+          -moz-border-radius: 7px 7px 0 0; -webkit-border-radius: 7px 7px 0 0; border-radius: 7px 7px 0 0;
+          -moz-box-shadow: 0 2px 10px #2c001e; -webkit-box-shadow: 0 2px 10px #2c001e; box-shadow: 0 2px 10px #2c001e; }
+#titlebar { padding: 5px 10px 5px 8px; background: #45443f url(img/titlebar.png) repeat-x 0 0; color: #dfdbd2;
+            font-weight: bold; -moz-border-radius: 6px 6px 0 0; -webkit-border-radius: 6px 6px 0 0; border-radius: 6px 6px 0 0; }
+#titlebar img { vertical-align: middle; margin-right: 8px; }
+#toolbar { padding: 8px 12px; background: #e6e3df; border-bottom: 1px solid #c4bfb7; }
+#path { padding-top: 4px; font-weight: bold; }
+#path a { color: #3c3b37; }
+#path span { color: #8b867d; }
+#search { float: right; margin: 0 0 0 12px; }
+#status { clear: both; padding: 5px 12px; border-top: 1px solid #c4bfb7; background: #e6e3df; font-size: 11px; }
+#footer { max-width: 980px; margin: 12px auto 0; text-align: center; font-size: 11px; color: #e8d5e2; }
+
+/* The left border is the sidebar's background, so both columns always reach the bottom. */
+#columns { border-left: 188px solid #f2f1f0; background: #fff; }
+#side { float: left; position: relative; width: 187px; margin-left: -188px; padding: 10px 0; border-right: 1px solid #c4bfb7; }
+#side h2 { margin: 6px 12px 4px; font-size: 11px; color: #6b6862; }
+#side ul { list-style: none; margin: 0 0 14px; padding: 0; }
+#side li a { display: block; padding: 3px 12px; color: #3c3b37; text-decoration: none; }
+#side li a:hover { background: #e2ddd6; }
+#side li a.here { background: #dd4814 url(img/selected.png) repeat-x 0 0; color: #fff; }
+#side img { vertical-align: middle; margin-right: 4px; }
+/* overflow: hidden keeps "clear" inside this column from waiting for the sidebar. */
+#main { overflow: hidden; min-height: 420px; margin-left: -1px; padding: 16px 18px; border-left: 1px solid #c4bfb7;
+        word-wrap: break-word; }
+#plain { min-height: 260px; padding: 30px; background: #fff; }
+
+#welcome { margin: -16px -18px 0; padding: 18px; background: #77216f url(img/banner.png) repeat-x 0 0; color: #fff; }
+#welcome p { margin: 0; }
+#welcome a { color: #ffd0b8; }
+
+#departments { width: 100%; }
+#departments td { width: 20%; padding: 10px 4px; text-align: center; vertical-align: top; }
+#departments a { color: #3c3b37; text-decoration: none; }
+#departments a:hover { text-decoration: underline; }
+
+table.apps { width: 100%; border-top: 1px solid #e0dcd5; }
+table.apps td { padding: 8px 6px; border-bottom: 1px solid #e0dcd5; vertical-align: middle; }
+table.apps tr.alt td { background: #f8f7f5; }
+table.apps tr:hover td { background: #fdeee7; }
+table.apps td.icon { width: 36px; text-align: center; }
+table.apps td.rate { width: 120px; text-align: right; white-space: nowrap; }
+.name { color: #3c3b37; font-weight: bold; text-decoration: none; }
+.tag { padding: 0 5px; background: #77216f; color: #fff; font-size: 10px; }
+.stars img { vertical-align: middle; }
+.pager, .more { margin-top: 12px; text-align: center; }
+
+#apphead { min-height: 52px; padding-left: 62px; }
+#apphead img { float: left; margin-left: -62px; }
+#apphead .stars img { float: none; margin: 0; }
+#apphead h1, #apphead p { margin-bottom: 3px; }
+#install { margin: 14px 0; padding: 12px; background: #f2f1f0; border: 1px solid #d6d1c9; }
+#install p { margin: 10px 0 0; }
+#price { overflow: hidden; padding: 3px 0 0; }
+a.button { float: left; margin-right: 14px; padding: 9px 22px; border: 1px solid #a33008;
+           background: #dd4814 url(img/button.png) repeat-x 0 0; color: #fff; font-weight: bold; text-decoration: none;
+           -moz-border-radius: 4px; -webkit-border-radius: 4px; border-radius: 4px; }
+a.button:hover { background: #c13c0e; color: #fff; }
+.command { width: 96%; margin: 4px 0; padding: 6px; border: 1px solid #2c001e; background: #300a24; color: #fff;
+           font: 12px "DejaVu Sans Mono", "Ubuntu Mono", monospace; }
+/* Without this, Firefox 3.6 adds an empty line for a scroll bar. */
+textarea.command { overflow-x: hidden; resize: none; }
+.warn, .note { padding: 8px 10px; border: 1px solid #e3b23c; background: #fff6da; }
+.note { border-color: #c9b6c5; background: #f7f1f6; }
+#shots { float: right; width: 262px; margin: 0 0 12px 18px; }
+#shots img, .noshot { display: block; margin-bottom: 8px; border: 1px solid #c4bfb7; }
+.noshot { padding: 60px 0; background: #f2f1f0; color: #6b6862; text-align: center; }
+#description { overflow: hidden; }
+#description pre { margin: 0 0 10px; white-space: pre-wrap; font-family: inherit; }
+#facts { clear: both; width: 100%; margin-top: 8px; border-top: 1px solid #e0dcd5; }
+#facts th { width: 120px; text-align: left; font-weight: normal; color: #6b6862; }
+#facts th, #facts td { padding: 5px 4px; border-bottom: 1px solid #e0dcd5; vertical-align: top; word-wrap: break-word; }
+.review { padding: 8px 0; border-bottom: 1px solid #e0dcd5; }
+.review img { vertical-align: middle; margin-right: 6px; }
+.review p { margin: 4px 0 0; white-space: pre-wrap; }
+fieldset { margin-top: 16px; border: 1px solid #d6d1c9; }
+textarea { max-width: 96%; }
+.website { position: absolute; left: -5000px; }
+.fingerprint { padding: 8px 10px; background: #f2f1f0; font: bold 13px "DejaVu Sans Mono", "Ubuntu Mono", monospace; }
+ol li { margin-bottom: 10px; }
+
+/* Phones. Browsers from 2010 never match this. */
+@media only screen and (max-width: 640px) {
+    body { padding: 0; }
+    #columns { border-left: 0; }
+    #side, #search, #shots { float: none; width: auto; margin: 0; border: 0; }
+    #side ul { overflow: hidden; }
+    #side li { float: left; }
+    #main { margin-left: 0; border-left: 0; }
+    #path { padding-top: 8px; }
+    table.apps td.rate { width: auto; white-space: normal; }
+    #shots { margin-bottom: 12px; }
+}

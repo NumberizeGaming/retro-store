@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Retro Ubuntu App Store
+Comment=Find and install software for this version of Ubuntu
+Exec=xdg-open http://@HOST@/
+Icon=retro-store
+Terminal=false
+Categories=GNOME;GTK;System;PackageManager;

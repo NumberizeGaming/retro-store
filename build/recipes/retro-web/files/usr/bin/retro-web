@@ -1,0 +1,412 @@
+#!/usr/bin/python
+# -*- coding: utf-8 -*-
+"""Retro Web: opens today's HTTPS websites in an old Firefox.
+
+Firefox 3.6 stops at TLS 1.0, which most websites now refuse. So a separate
+Firefox window is given a small proxy, and the proxy does the encryption:
+
+  Firefox --http, inside this computer--> proxy --HTTPS via retro-curl--> website
+
+Firefox asks for http:// addresses only. The proxy tries HTTPS first, with full
+certificate checks. On the way back it turns https:// links into http:// ones, so
+that the next click comes through the proxy as well.
+
+When HTTPS does not work:
+  - a host that was linked with https:// is never fetched without it;
+  - any other host was asked for with http://, so that is what it gets.
+
+Firefox cannot show a padlock for any of this. Fine for reading, not for
+passwords.
+
+  retro-web [address]        open the browser
+  retro-web --proxy PORT     only run the proxy, for use with other programs
+"""
+import BaseHTTPServer
+import cgi
+import fcntl
+import os
+import re
+import SocketServer
+import subprocess
+import sys
+import tempfile
+import threading
+import zlib
+from optparse import OptionParser
+
+CURL = "/usr/bin/retro-curl"
+FOLDER = os.path.expanduser("~/.retro-web")
+STORE_SETTINGS = "/usr/share/retro-store/settings"
+
+# What Firefox may ask for: http://host[:port][/anything]
+ADDRESS = re.compile(r"http://([A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::(\d{1,5}))?([/?][\x21-\xff]*)?$")
+# Machines on the home network: an IP address, or a name without a dot.
+LOCAL = re.compile(r"[\d.]+$|\[|[^.]+$|.*\.local$")
+HEADER_NAME = re.compile(r"[A-Za-z0-9_-]+$")
+
+# An https:// link with its host. Scripts write the slashes as \/
+LINK = re.compile(r"https(:\\?/\\?/)([A-Za-z0-9.-]*)", re.I)
+# The end of a piece of data that may be a link cut in two.
+CUT_LINK = re.compile(r"(h|ht|htt|http|https|https:[\\/]{0,4}[A-Za-z0-9.-]{0,255})$", re.I)
+# Only these are searched for links. Never plain text, which could be a script
+# or a list of checksums that somebody is downloading.
+PAGE = re.compile(r"\s*(text/(html|css)|application/((xhtml|rss|atom)\+xml|json)"
+                  r"|[a-z]+/(x-)?(java|ecma)script)\s*(;|$)", re.I)
+SECURE_COOKIE = re.compile(r";\s*secure\s*(?=;|$)", re.I)
+
+# Headers about the connection between two machines. Each side sets its own.
+CONNECTION = set("connection keep-alive proxy-connection te trailer transfer-encoding upgrade".split())
+NOT_SENT = CONNECTION | set("accept-encoding content-length expect host proxy-authorization".split())
+# The last ones tell a browser to insist on HTTPS, which this Firefox cannot do.
+NOT_RETURNED = CONNECTION | set("""alt-svc content-security-policy content-security-policy-report-only
+    expect-ct proxy-authenticate public-key-pins strict-transport-security""".split())
+WITH_ADDRESS = set("access-control-allow-origin content-location link location refresh".split())
+
+# curl's exit codes for "HTTPS did not work, and nothing was sent yet":
+# cannot connect, timed out while connecting, TLS failed, certificate not valid.
+BAD_CERTIFICATE = 60
+NO_HTTPS = (7, 28, 35, BAD_CERTIFICATE)
+
+ERROR_PAGE = """<html><head><title>Page not available</title></head>
+<body style="font-family: sans-serif; margin: 4em auto; width: 40em">
+<h2>This page could not be opened</h2>
+<p><b>%s</b></p>
+<p>%s</p>
+</body></html>
+"""
+
+START_PAGE = """<html><head><title>Retro Web</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head>
+<body style="font-family: sans-serif; margin: 3em auto; width: 40em">
+<h1>Retro Web</h1>
+<form action="http://lite.duckduckgo.com/lite/" method="get">
+<p><input name="q" size="45"> <input type="submit" value="Search the web"></p></form>
+<ul>
+<li><p>Type addresses <b>without https://</b>, such as <i>wikipedia.org</i>. The page still
+travels encrypted when the website supports it, even though Firefox shows no padlock.</p></li>
+<li><p><b>Do not type passwords or card numbers here.</b> Without the padlock you cannot tell
+whether a page is genuine.</p></li>
+<li><p>Websites that need modern JavaScript will look broken. This Firefox is from 2010.</p></li>
+</ul>
+%s
+</body></html>
+"""
+
+
+class Answer(object):
+    """Reads what curl prints: the headers, then the page."""
+
+    END_OF_HEADERS = re.compile("\r?\n\r?\n")
+
+    def __init__(self, stream):
+        self.stream = stream.fileno()
+        self.waiting = ""
+
+    def headers(self):
+        """The status line and a list of (name, value), or None if there is no answer."""
+        while True:
+            end = self.END_OF_HEADERS.search(self.waiting)
+            if not end:
+                data = os.read(self.stream, 65536)
+                if not data:
+                    return None
+                self.waiting += data
+                continue
+            lines = self.waiting[:end.start()].splitlines()
+            self.waiting = self.waiting[end.end():]
+            if re.match(r"HTTP/\S+ 1\d\d", lines[0]):
+                continue        # "100 Continue": the real answer follows
+            pairs = [line.partition(":") for line in lines[1:]]
+            return lines[0], [(name.strip(), value.strip()) for name, colon, value in pairs if colon]
+
+    def read(self):
+        """The next piece of the page, or an empty string at its end."""
+        data, self.waiting = self.waiting, ""
+        return data or os.read(self.stream, 65536)
+
+
+class Handler(BaseHTTPServer.BaseHTTPRequestHandler):
+
+    def do_GET(self):
+        address = ADDRESS.match(self.path)
+        if not address:
+            return self.fail(400, "Retro Web only opens http:// addresses.")
+        host, port, rest = address.group(1).lower(), address.group(2), address.group(3) or "/"
+        site = (host, port)
+        try:
+            upload = self.save_upload()
+        except ValueError:
+            return self.fail(400, "Firefox sent something Retro Web does not understand.")
+
+        must_be_secure = host in self.server.linked_with_https
+        if must_be_secure or not (LOCAL.match(host) or site in self.server.without_https):
+            where = host
+            if port and port != "80":
+                where += ":" + port
+            code, problem = self.relay("https://" + where + rest, upload)
+            if code == 0:
+                return
+            if must_be_secure or code not in NO_HTTPS:
+                if code == BAD_CERTIFICATE:
+                    problem = "The website's certificate could not be verified, so it was not opened. " + problem
+                return self.fail(502, problem)
+            self.server.without_https.add(site)
+        code, problem = self.relay(self.path, upload)
+        if code != 0:
+            self.fail(502, problem)
+
+    do_HEAD = do_POST = do_PUT = do_DELETE = do_OPTIONS = do_PATCH = do_GET
+
+    def do_CONNECT(self):
+        """Firefox wants to do HTTPS by itself. That would fail, so say no at once."""
+        self.server.linked_with_https.add(self.path.rpartition(":")[0].lower())
+        self.fail(403, "Type the address without https:// at the beginning.")
+
+    def save_upload(self):
+        """Put the form data or file Firefox sends into a private temporary file."""
+        length = self.headers.getheader("Content-Length")
+        if length is None:
+            return None
+        left = int(length)
+        upload = tempfile.NamedTemporaryFile(prefix="retro-web-")
+        while left > 0:
+            data = self.rfile.read(min(left, 65536))
+            if not data:
+                raise ValueError("upload stopped early")
+            upload.write(data)
+            left -= len(data)
+        upload.flush()
+        return upload
+
+    def curl_options(self, url, upload):
+        """The request as a curl config file."""
+        def option(name, value):
+            value = re.sub(r"[\r\n]", " ", value).replace("\\", "\\\\").replace('"', '\\"')
+            return '%s = "%s"' % (name, value)
+
+        options = ["silent", "show-error", "include", "no-buffer", "globoff", "path-as-is",
+                   "suppress-connect-headers", option("proto", "=http,https"),
+                   option("connect-timeout", "15"), option("url", url),
+                   option("header", "Accept-Encoding: identity"), option("header", "Expect:")]
+        if self.command == "HEAD":
+            options.append("head")
+        elif self.command != "GET" or upload:
+            options.append(option("request", self.command))
+        if upload:
+            options.append(option("data-binary", "@" + upload.name))
+            if not self.headers.getheader("Content-Type"):
+                options.append(option("header", "Content-Type:"))
+        for line in self.headers.headers:
+            name, colon, value = line.partition(":")
+            value = value.strip()
+            if not value or not HEADER_NAME.match(name) or name.lower() in NOT_SENT:
+                continue
+            if name.lower() in ("referer", "origin") and url.startswith("https:"):
+                # Websites compare these with their own, https, address.
+                value = re.sub("^http:", "https:", value)
+            options.append(option("header", "%s: %s" % (name, value)))
+        return "\n".join(options) + "\n"
+
+    def relay(self, url, upload):
+        """Fetch url and pass the answer on to Firefox.
+
+        Returns (0, None), or curl's exit code and message if there was no answer.
+        """
+        # The options go through a pipe: everyone on this computer can see
+        # command lines, and these may hold cookies.
+        curl = subprocess.Popen([CURL, "--disable", "--config", "-"], close_fds=True,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            curl.stdin.write(self.curl_options(url, upload))
+            curl.stdin.close()
+            answer = Answer(curl.stdout)
+            found = answer.headers()
+            if found is None:
+                message = (curl.stderr.readline() or "No answer.").strip()
+                return curl.wait() or 1, re.sub(r"^curl: \(\d+\) ", "", message)
+            status, headers = found
+            if url.startswith("https:") and ("location", self.path) in [(n.lower(), v) for n, v in headers]:
+                # The secure site sends visitors to its plain http:// address,
+                # which is the one Firefox asked for. Do as it says, or this
+                # would go round in circles.
+                curl.kill()
+                return self.relay(self.path, upload)
+            self.send_answer(status, headers, answer)
+            return 0, None
+        finally:
+            if curl.poll() is None:
+                curl.kill()         # Firefox went away before the end
+                curl.wait()
+            curl.stdout.close()
+            curl.stderr.close()
+
+    def send_answer(self, status, headers, answer):
+        first = dict((name.lower(), value) for name, value in reversed(headers))
+        packing = first.get("content-encoding", "identity").lower()
+        is_page = (PAGE.match(first.get("content-type", "")) and packing in ("identity", "gzip")
+                   and not first.get("content-disposition", "").lower().startswith("attachment"))
+
+        lines = ["HTTP/1.0 " + status.partition(" ")[2]]
+        for name, value in headers:
+            key = name.lower()
+            if key in NOT_RETURNED:
+                continue
+            if is_page and key in ("accept-ranges", "content-encoding", "content-length", "content-md5"):
+                continue            # no longer true once the links are changed
+            if key in WITH_ADDRESS:
+                value = self.without_https(value)
+            elif key == "set-cookie":
+                value = SECURE_COOKIE.sub("", value)
+            lines.append("%s: %s" % (name, value))
+        self.wfile.write("\r\n".join(lines) + "\r\nConnection: close\r\n\r\n")
+        if self.command == "HEAD":
+            return
+
+        unzip = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        kept = ""
+        while True:
+            data = answer.read()
+            if not data:
+                break
+            if is_page:
+                if packing == "gzip":
+                    data = unzip.decompress(data)
+                data = kept + data
+                cut = CUT_LINK.search(data[-300:])
+                end = len(data) - len(cut.group()) if cut else len(data)
+                data, kept = self.without_https(data[:end]), data[end:]
+            self.wfile.write(data)
+        self.wfile.write(self.without_https(kept))
+
+    def without_https(self, text):
+        """Turn https:// links into http:// ones and remember their hosts."""
+        def replace(link):
+            if link.group(2):
+                self.server.linked_with_https.add(link.group(2).lower())
+            return "http" + link.group(1) + link.group(2)
+        return LINK.sub(replace, text)
+
+    def fail(self, status, problem):
+        page = ERROR_PAGE % (cgi.escape(self.path), cgi.escape(problem))
+        self.wfile.write("HTTP/1.0 %d Retro Web\r\nContent-Type: text/html; charset=utf-8\r\n"
+                         "Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n" % (status, len(page)))
+        if self.command != "HEAD":
+            self.wfile.write(page)
+
+    def log_message(self, *args):
+        pass                        # keep no record of what was opened
+
+
+class Proxy(SocketServer.ThreadingMixIn, SocketServer.TCPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+    request_queue_size = 50
+
+    def __init__(self, port):
+        # 127.0.0.1: other computers cannot connect.
+        SocketServer.TCPServer.__init__(self, ("127.0.0.1", port), Handler)
+        self.linked_with_https = set()
+        self.without_https = set()
+
+    def handle_error(self, request, client_address):
+        # Pressing Stop in Firefox closes the connection. That is no error.
+        if not isinstance(sys.exc_info()[1], EnvironmentError):
+            SocketServer.TCPServer.handle_error(self, request, client_address)
+
+
+def write_profile(port):
+    """Create or refresh the separate Firefox profile. Returns its folder and start page."""
+    store = ""
+    if os.path.exists(STORE_SETTINGS):
+        host = re.search(r"(?m)^HOST=([A-Za-z0-9.:-]+)$", open(STORE_SETTINGS).read())
+        if host:
+            store = '<p><a href="http://%s/">Open the Retro Ubuntu App Store</a></p>' % host.group(1)
+    start = os.path.join(FOLDER, "start.html")
+    open(start, "w").write(START_PAGE % store)
+
+    profile = os.path.join(FOLDER, "firefox")
+    if not os.path.isdir(profile):
+        os.mkdir(profile, 0700)
+    settings = {
+        "network.proxy.type": 1,
+        "network.proxy.http": "127.0.0.1",
+        "network.proxy.http_port": port,
+        "network.proxy.ssl": "127.0.0.1",
+        "network.proxy.ssl_port": port,
+        "network.proxy.no_proxies_on": "localhost, 127.0.0.1",
+        # Newer Firefox versions know sites that must use HTTPS.
+        "network.stricttransportsecurity.preloadlist": False,
+        "browser.startup.homepage": "file://" + start,
+        "browser.startup.homepage_override.mstone": "ignore",
+        "browser.shell.checkDefaultBrowser": False,
+        "browser.rights.3.shown": True,
+        "browser.cache.disk.enable": False,
+        "browser.sessionstore.resume_from_crash": False,
+        "signon.rememberSignons": False,
+        # These services were switched off years ago.
+        "app.update.enabled": False,
+        "browser.safebrowsing.enabled": False,
+        "browser.safebrowsing.malware.enabled": False,
+        "browser.search.update": False,
+        "extensions.update.enabled": False,
+    }
+    lines = []
+    for name, value in sorted(settings.items()):
+        if isinstance(value, bool):
+            value = str(value).lower()
+        elif isinstance(value, str):
+            value = '"%s"' % value
+        lines.append('user_pref("%s", %s);\n' % (name, value))
+    open(os.path.join(profile, "user.js"), "w").write("".join(lines))
+    return profile, start
+
+
+def show_message(text):
+    import gtk
+    dialog = gtk.MessageDialog(type=gtk.MESSAGE_INFO, buttons=gtk.BUTTONS_OK, message_format=text)
+    dialog.set_title("Retro Web")
+    dialog.run()
+
+
+def main():
+    parser = OptionParser(usage="%prog [address]\n       %prog --proxy PORT")
+    parser.add_option("--proxy", type="int", metavar="PORT",
+                      help="only run the proxy, on 127.0.0.1:PORT, for use with other programs")
+    options, arguments = parser.parse_args()
+    if len(arguments) > 1:
+        parser.error("give one address at most")
+
+    if options.proxy is not None:
+        proxy = Proxy(options.proxy)
+        print "Proxy for http:// addresses: 127.0.0.1:%d (Ctrl+C stops it)" % proxy.server_address[1]
+        sys.stdout.flush()
+        try:
+            proxy.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        return
+
+    if not os.path.isdir(FOLDER):
+        os.mkdir(FOLDER, 0700)
+    lock = open(os.path.join(FOLDER, "lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except IOError:
+        return show_message("Retro Web is already open.")
+
+    proxy = Proxy(0)                # 0: any free port
+    thread = threading.Thread(target=proxy.serve_forever)
+    thread.setDaemon(True)
+    thread.start()
+    profile, start = write_profile(proxy.server_address[1])
+    address = "file://" + start
+    if arguments:
+        address = re.sub(r"^(https?://)?", "http://", arguments[0], 1)
+        if arguments[0].lower().startswith("https://"):
+            proxy.linked_with_https.update(re.findall(r"(?i)^https://([a-z0-9.-]+)", arguments[0].lower()))
+    # -no-remote: do not hand the address to a normal Firefox that is open.
+    subprocess.call(["firefox", "-no-remote", "-profile", profile, address], close_fds=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,16 @@
+Maintainer: Retro Ubuntu App Store <archive@retro.example.org>
+Section: web
+Priority: optional
+Depends: python (>= 2.6), python-gtk2, firefox, retro-curl
+Retro-Name: Retro Web
+Retro-Category: retro-patches
+Retro-Summary: Open today's HTTPS websites in this old Firefox
+Retro-Note: Good for reading. Do not type passwords or card numbers into it, because Firefox cannot show whether a page is secure.
+Description: opens today's HTTPS websites in an old Firefox
+ The Firefox that came with this release stops at TLS 1.0, which most websites
+ now refuse. Retro Web opens a separate Firefox window whose pages are fetched by
+ retro-curl, with current encryption and certificate checks, and handed to
+ Firefox by a small proxy that only this computer can use.
+ .
+ Your normal Firefox and its settings are not touched. Websites that need modern
+ JavaScript still look broken: that is the age of Firefox, not the connection.

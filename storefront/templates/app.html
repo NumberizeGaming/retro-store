@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}{{ app.name }} - {{ site_name }}{% endblock %}
+{% block path %} <span>&rsaquo;</span> <a href="{{ url_for('category', codename=catalog.codename, slug=app.category) }}">{{ categories[app.category] }}</a> <span>&rsaquo;</span> {{ app.name }}{% endblock %}
+{% block main %}
+<div id="apphead">
+  <img src="{{ app.icon }}" width="48" height="48" alt="">
+  <h1>{{ app.name }}</h1>
+  <p>{{ app.summary }}</p>
+  {{ ui.stars(rating) }}
+</div>
+{% if warning %}
+<p class="warn">{{ warning }}</p>
+{% endif %}
+<div id="install">
+  <a class="button" href="apt://{{ app.package }}">Install Now</a>
+  <div id="price">Free<br><small>{{ app.stanza['Size']|filesize }} to download{% if app.stanza.get('Depends') %}, plus any packages it needs{% endif %}</small></div>
+  <div class="clear"></div>
+  <p><label for="command">Or paste this into a terminal:</label><br>
+  {{ ui.command("sudo apt-get install " ~ app.package, id="command") }}</p>
+  <p><small>If the button does nothing, <a href="{{ url_for('setup', codename=catalog.codename) }}">set up this store</a> first.</small></p>
+</div>
+{% if app.note %}
+<p class="note">{{ app.note }}</p>
+{% endif %}
+<div id="shots">
+{% for shot in app.screenshots %}
+  <a href="{{ shot }}"><img src="{{ shot }}" width="260" alt="Screenshot {{ loop.index }} of {{ app.name }}"></a>
+{% else %}
+  <div class="noshot">No screenshot available</div>
+{% endfor %}
+</div>
+<div id="description">
+{% for kind, text in app.description %}
+{% if kind == 'pre' %}<pre>{{ text }}</pre>
+{% else %}<p>{{ text }}</p>
+{% endif %}
+{% endfor %}
+</div>
+<table id="facts" cellspacing="0" cellpadding="0">
+<tr><th>Package</th><td>{{ app.package }}</td></tr>
+<tr><th>Version</th><td>{{ app.version }}</td></tr>
+<tr><th>Source</th><td>{{ 'Built for this archive' if app.is_retro else 'Ubuntu ' ~ catalog.version ~ ' (' ~ app.component ~ ')' }}</td></tr>
+{% if app.maintainer %}<tr><th>Maintainer</th><td>{{ app.maintainer }}</td></tr>
+{% endif %}
+<tr><th>Installed size</th><td>{{ (app.stanza.get('Installed-Size', '0')|int * 1024)|filesize }}</td></tr>
+<tr><th>Download</th><td>{% for arch, build in app.builds|dictsort %}<a href="/ubuntu/{{ build['Filename'] }}">{{ arch }}</a>{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+{% if app.homepage %}<tr><th>Website</th><td><a href="{{ app.homepage }}" rel="nofollow">{{ app.homepage }}</a></td></tr>
+{% endif %}
+</table>
+
+<h2 id="reviews">Ratings and reviews</h2>
+{% for review in reviews %}
+<div class="review">
+  <img src="{{ url_for('static', filename='img/stars-%02d.png' % (review['stars'] * 2)) }}" width="80" height="16" alt="{{ review['stars'] }} out of 5 stars">
+  <strong>{{ review['author'] }}</strong> <small>{{ review['created']|day }}</small>
+  {% if review['comment'] %}<p>{{ review['comment'] }}</p>{% endif %}
+</div>
+{% else %}
+<p>Nobody has reviewed this yet.</p>
+{% endfor %}
+{% set form = form|default({}) %}
+<form id="write" method="post" action="{{ url_for('review', codename=catalog.codename, package=app.package) }}#write">
+<fieldset>
+  <legend>Write a review</legend>
+  {% if problem %}<p class="warn">{{ problem }}</p>{% endif %}
+  <p><label for="stars">Rating</label><br>
+  <select id="stars" name="stars">
+    <option value="">Choose&hellip;</option>
+{% for value, label in [(5, 'Excellent'), (4, 'Good'), (3, 'Okay'), (2, 'Poor'), (1, 'Does not work')] %}
+    <option value="{{ value }}"{% if form.get('stars') == value|string %} selected{% endif %}>{{ value }} - {{ label }}</option>
+{% endfor %}
+  </select></p>
+  <p><label for="author">Your name (optional, shown publicly)</label><br>
+  <input type="text" id="author" name="author" size="30" maxlength="40" value="{{ form.get('author', '') }}"></p>
+  <p><label for="comment">Review (optional)</label><br>
+  <textarea id="comment" name="comment" rows="4" cols="50">{{ form.get('comment', '') }}</textarea></p>
+  <p class="website"><label for="website">Leave this empty</label> <input type="text" id="website" name="website"></p>
+  <p><input type="hidden" name="token" value="{{ token }}"><input type="submit" value="Post review"></p>
+</fieldset>
+</form>
+{% endblock %}
+{% block status %}{{ app.package }} {{ app.version }}{% endblock %}

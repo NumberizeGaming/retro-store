@@ -1,0 +1,158 @@
+#!/usr/bin/python
+# The only part that runs as root. Started by retro-store-install through gksu:
+#   apt-helper <run id> <package>
+#
+# It writes one line per step to /var/run/retro-store/<run id>:
+#   progress <tab> percent <tab> what is happening
+#   ok
+#   failed <tab> reason
+# gksu does not pass output through reliably, hence a file. The directory
+# belongs to root, so nobody can redirect the file somewhere else.
+import glob
+import os
+import re
+import subprocess
+import sys
+import time
+
+RUN_DIR = "/var/run/retro-store"
+LOG = "/var/log/retro-store.log"
+STEP = re.compile(r"^(dlstatus|pmstatus|pmerror):([^:]*):([0-9.]+):(.*)$")
+
+REASONS = [
+    ("Could not get lock", "Another program is installing software. Close it and try again."),
+    ("Unable to lock", "Another program is installing software. Close it and try again."),
+    ("cannot be authenticated", "The package is not signed by a key this computer trusts."),
+    ("without --force-yes", "The package is not signed by a key this computer trusts."),
+    ("Packages need to be removed", "Installing this would remove other software. Use Synaptic instead."),
+    ("find package", "The store does not have this package."),
+    ("locate package", "The store does not have this package."),
+    ("Hash Sum mismatch", "The download was damaged. Try again in a moment."),
+    ("Failed to fetch", "The download failed. Check the network connection and try again."),
+    ("Could not resolve", "The download failed. Check the network connection and try again."),
+    ("unmet dependencies", "This package needs something that is not available."),
+    ("No space left", "The disk is full."),
+]
+
+
+class Failed(Exception):
+    """apt-get reported an error. str() gives the reason, output everything it said."""
+    def __init__(self, output):
+        Exception.__init__(self, explain(output))
+        self.output = output
+
+
+def settings():
+    values = {}
+    for line in open("/usr/share/retro-store/settings"):
+        name, equals, value = line.strip().partition("=")
+        if equals:
+            values[name] = value.strip('"')
+    return values
+
+
+def explain(output):
+    for needle, reason in REASONS:
+        if needle in output:
+            return reason
+    errors = [line for line in output.splitlines() if line.startswith("E: ")]
+    return errors and errors[-1][3:] or "Something went wrong. The details are in %s." % LOG
+
+
+def run_apt(arguments, report, start, end):
+    """Run apt-get, reporting progress between the percentages start and end."""
+    log = open(LOG, "a+")
+    log.write("\n=== %s apt-get %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), " ".join(arguments)))
+    log.flush()
+    begin = os.fstat(log.fileno()).st_size
+    reader, writer = os.pipe()
+    environment = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C",
+                       PATH="/usr/sbin:/usr/bin:/sbin:/bin")
+    process = subprocess.Popen(
+        ["apt-get", "-q", "-y", "-o", "APT::Status-Fd=%d" % writer] + arguments,
+        stdin=open("/dev/null"), stdout=log, stderr=log, env=environment,
+        preexec_fn=lambda: os.close(reader))
+    os.close(writer)
+    middle = start + (end - start) * 0.5
+    steps = os.fdopen(reader)
+    # readline, not "for line in steps": the latter waits for a full buffer.
+    for line in iter(steps.readline, ""):
+        match = STEP.match(line.strip())
+        if match:
+            kind, _, percent, text = match.groups()
+            low, high = kind == "dlstatus" and (start, middle) or (middle, end)
+            report("progress", "%d" % (low + (high - low) * float(percent) / 100), text)
+    code = process.wait()
+    log.seek(begin)
+    output = log.read()
+    log.close()
+    if code != 0:
+        raise Failed(output)
+    return output
+
+
+def known(package):
+    return subprocess.call(["apt-cache", "show", package], stdout=open("/dev/null", "w"),
+                           stderr=subprocess.STDOUT) == 0
+
+
+def store_answered(host, output):
+    """Whether "apt-get update" got the store's lists.
+
+    Its exit code does not tell. It is 0 when there is no network at all, and an
+    error when any other software source on this computer is broken.
+    """
+    return (re.search(r"(?m)^(Hit|Get:\d+) http://%s " % re.escape(host), output)
+            and "Failed to fetch http://%s/" % host not in output)
+
+
+def main():
+    if len(sys.argv) != 3 or not re.match(r"^[0-9a-f]{16}$", sys.argv[1]) \
+            or not re.match(r"^[a-z0-9][a-z0-9+.-]+$", sys.argv[2]):
+        sys.exit("usage: apt-helper <16 hex digits> <package>")
+    run_id, package = sys.argv[1:]
+
+    os.umask(022)
+    if not os.path.isdir(RUN_DIR):
+        os.mkdir(RUN_DIR, 0755)
+    for old in glob.glob(RUN_DIR + "/*"):
+        if os.stat(old).st_mtime < time.time() - 3600:
+            os.remove(old)
+    status = open(os.path.join(RUN_DIR, run_id), "w")
+
+    def report(*fields):
+        status.write("\t".join([f.replace("\t", " ").replace("\n", " ") for f in fields]) + "\n")
+        status.flush()
+
+    try:
+        host = settings()["HOST"]
+        # Refresh the lists if that never happened, or not in the last day.
+        lists = glob.glob("/var/lib/apt/lists/%s_ubuntu_dists_*_Release" % host)
+        stamp = "/var/lib/apt/periodic/retro-store-update"
+        fresh = os.path.exists(stamp) and abs(time.time() - os.stat(stamp).st_mtime) < 86400
+        start = 0
+        if not (lists and fresh and known(package)):
+            report("progress", "0", "Refreshing the list of software")
+            try:
+                output = run_apt(["update"], lambda kind, percent, text: report(
+                    kind, percent, "Refreshing the list of software"), 0, 20)
+            except Failed, error:
+                output = error.output
+            if not store_answered(host, output):
+                raise Failed(output)
+            open(stamp, "w").close()
+            start = 20
+        report("progress", str(start), "Preparing")
+        run_apt(["--no-remove", "-o", "Dpkg::Options::=--force-confdef",
+                 "-o", "Dpkg::Options::=--force-confold", "install", package], report, start, 100)
+        report("ok")
+    except Failed, error:
+        report("failed", str(error))
+        sys.exit(1)
+    except Exception, error:
+        report("failed", "Unexpected problem: %s" % error)
+        raise
+
+
+if __name__ == "__main__":
+    main()

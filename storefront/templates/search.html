@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block title %}Search: {{ query }} - {{ site_name }}{% endblock %}
+{% block path %} <span>&rsaquo;</span> Search results{% endblock %}
+{% block main %}
+{% if apps %}
+<h1>Results for &ldquo;{{ query }}&rdquo;</h1>
+{{ ui.app_rows(catalog, apps, ratings) }}
+{{ ui.pager(page, pages) }}
+{% elif query %}
+<h1>No results for &ldquo;{{ query }}&rdquo;</h1>
+<p>Try fewer or shorter words, or browse a department on the left.</p>
+{% else %}
+<h1>Search</h1>
+<p>Type a name or a few words into the search box above.</p>
+{% endif %}
+{% endblock %}
+{% block status %}{{ total }} matching item{{ '' if total == 1 else 's' }}{% endblock %}

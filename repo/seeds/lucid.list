@@ -1,0 +1,73 @@
+# Packages to mirror for Ubuntu 10.04. One name per line.
+# Dependencies are worked out for you by scripts/resolve-closure.py.
+
+# --- trust, TLS and the package tools themselves
+ca-certificates
+openssl
+libssl0.9.8
+gnupg
+gpgv
+apt
+apturl
+gdebi
+synaptic
+gksu
+python-gtk2
+python-apt
+software-center
+app-install-data
+
+# --- internet
+firefox
+chromium-browser
+midori
+links2
+lynx-cur
+w3m
+curl
+wget
+openssh-client
+openssh-server
+pidgin
+xchat
+irssi
+transmission
+filezilla
+
+# --- office and accessories
+abiword
+gnumeric
+evince
+gedit
+vim
+nano
+
+# --- graphics, sound and video
+gimp
+inkscape
+vlc
+audacity
+rhythmbox
+
+# --- games
+frozen-bubble
+supertux
+neverball
+gnome-games
+xmoto
+pingus
+lbreakout2
+dosbox
+scummvm
+
+# --- system and terminal
+htop
+mc
+screen
+rsync
+p7zip-full
+gparted
+
+# --- building software
+build-essential
+git-core

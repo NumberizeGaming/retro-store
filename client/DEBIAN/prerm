@@ -1,0 +1,7 @@
+#!/bin/sh
+# Undo what postinst did. Not on upgrade: the new version needs it all again.
+set -e
+if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
+    /usr/lib/retro-store/sources disable
+    apt-key del @FINGERPRINT@ >/dev/null || true
+fi

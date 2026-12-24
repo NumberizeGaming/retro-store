@@ -1,0 +1,20 @@
+Package: retro-store-client
+Version: @VERSION@
+Architecture: all
+Maintainer: @KEY_NAME@ <@KEY_EMAIL@>
+Section: admin
+Priority: optional
+Depends: python (>= 2.6), python-gtk2, gksu, gconf2, gnupg, lsb-release, xdg-utils
+Suggests: retro-web, ca-certificates-retro
+Installed-Size: @SIZE@
+Homepage: http://@HOST@/
+Retro-Name: Retro Store Client
+Retro-Category: retro-patches
+Description: connects this computer to the Retro Ubuntu App Store
+ Installing this package:
+  * adds the software source http://@HOST@/ubuntu
+  * trusts the key that signs it
+  * switches off Ubuntu software sources that no longer exist
+  * makes Install buttons on the store's web pages work
+ .
+ Removing it puts everything back as it was.

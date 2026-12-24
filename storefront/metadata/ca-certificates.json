@@ -1,0 +1,2 @@
+{"name": "Root Certificates", "category": "retro-patches", "summary": "The last certificate bundle Ubuntu released for this version",
+ "note": "The newest version Ubuntu released for 10.04 dates from October 2014. It does not include newer roots such as ISRG Root X1 (Let's Encrypt)."}

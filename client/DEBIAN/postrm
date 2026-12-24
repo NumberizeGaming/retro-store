@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+    # Our gconf file is gone by now, so this hands apt:// links back to apturl.
+    if which update-gconf-defaults >/dev/null 2>&1; then
+        update-gconf-defaults || true
+    fi
+fi
+if [ "$1" = purge ]; then
+    rm -f /var/log/retro-store.log /etc/apt/sources.list.before-retro-store
+fi

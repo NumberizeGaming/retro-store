@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stop before anything changes if the store has no packages for this release.
+set -e
+RELEASES="@RELEASES@"
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    CODENAME="$(. /etc/lsb-release && echo "$DISTRIB_CODENAME")"
+    case " $RELEASES " in
+        *" $CODENAME "*) ;;
+        *)  echo "retro-store-client supports: $RELEASES. This is '$CODENAME'." >&2
+            exit 1 ;;
+    esac
+fi

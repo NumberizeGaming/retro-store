@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    # 1. Trust the archive key.
+    apt-key add /usr/share/retro-store/archive-key.asc >/dev/null
+
+    # 2. Add our software source, and switch off the ones that are gone.
+    /usr/lib/retro-store/sources enable
+
+    # 3. Send apt:// links to our installer (see /usr/share/gconf/defaults).
+    #    This also tells a running desktop session to reload.
+    update-gconf-defaults || true
+
+    if which update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q || true
+    fi
+
+    # The package lists cannot be refreshed here, because the program that is
+    # installing this package may be holding apt's lock. The installer window
+    # does it the first time it is needed.
+    echo "The Retro Ubuntu App Store is ready. To use apt-get right away, run:"
+    echo "  sudo apt-get update"
+fi

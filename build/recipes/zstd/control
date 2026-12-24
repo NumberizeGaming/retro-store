@@ -1,0 +1,13 @@
+Maintainer: Retro Ubuntu App Store <archive@retro.example.org>
+Section: utils
+Priority: optional
+Depends: libc6 (>= 2.11)
+Homepage: https://facebook.github.io/zstd/
+Retro-Name: Zstandard
+Retro-Category: retro-patches
+Retro-Summary: Open .zst archives, which many projects use today
+Description: fast compression program for .zst files
+ Zstandard is newer than this Ubuntu release, which therefore cannot open .zst
+ files on its own.
+ .
+  zstdcat archive.tar.zst | tar -x

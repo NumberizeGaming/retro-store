@@ -1,0 +1,24 @@
+[Unit]
+Description=Retro Ubuntu App Store storefront
+After=network.target
+
+[Service]
+User=retrostore
+Group=www-data
+EnvironmentFile=/etc/retro-store/config.env
+EnvironmentFile=/etc/retro-store/secret.env
+WorkingDirectory=/opt/retro-store/storefront
+RuntimeDirectory=retro-store
+ExecStart=/usr/bin/gunicorn --workers 2 --threads 4 --umask 007 \
+    --bind unix:/run/retro-store/storefront.sock "retrostore.app:create_app()"
+Restart=on-failure
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/retro-store/data
+InaccessiblePaths=/srv/retro-store/gnupg
+
+[Install]
+WantedBy=multi-user.target

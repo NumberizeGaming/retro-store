@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui with context %}
+{% block main %}
+<div id="welcome">
+  <h1>Software for Ubuntu {{ catalog.version }}</h1>
+  <p>Working packages for {{ catalog.nickname }}, installed with the tools it came with. First time here? <a href="{{ url_for('setup', codename=catalog.codename) }}">Set up this store</a>.</p>
+</div>
+<h2>Departments</h2>
+<table id="departments" cellspacing="0" cellpadding="0">
+{% for row in categories.items()|batch(5) %}
+<tr>
+{% for key, label in row %}
+  <td><a href="{{ url_for('category', codename=catalog.codename, slug=key) }}"><img src="{{ url_for('static', filename='img/cat-' ~ key ~ '.png') }}" width="48" height="48" alt=""><br>{{ label }}</a><br><small>{{ counts[key] }}</small></td>
+{% endfor %}
+</tr>
+{% endfor %}
+</table>
+{% if retro %}
+<h2>Built for the retro archive</h2>
+{{ ui.app_rows(catalog, retro, ratings) }}
+{% endif %}
+{% if rated %}
+<h2>Top rated</h2>
+{{ ui.app_rows(catalog, rated, ratings) }}
+{% endif %}
+{% endblock %}

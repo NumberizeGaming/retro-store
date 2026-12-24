@@ -1,0 +1,2 @@
+{"name": "OpenSSL", "category": "retro-patches", "summary": "Encryption tools, with the last Ubuntu security fixes",
+ "note": "On 10.04 this is OpenSSL 0.9.8, which cannot use TLS 1.1 or newer. Sites that require TLS 1.2 will still refuse to connect."}
