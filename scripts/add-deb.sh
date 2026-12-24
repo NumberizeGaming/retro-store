@@ -9,7 +9,12 @@
 
 RELEASE="$1"; shift
 FILES=()
-for f in "$@"; do FILES+=("$(readlink -f "$f")"); done
+for f in "$@"; do
+    # This runs a second time as the repository account, which may not be able to
+    # look into the folder. So only root can tell that a file does not exist.
+    [ -e "$f" ] || [ "$(id -u)" != 0 ] || die "there is no file $f"
+    FILES+=("$(readlink -m "$f")")
+done
 as_repo_user "$RELEASE" "${FILES[@]}"
 
 for f in "${FILES[@]}"; do
