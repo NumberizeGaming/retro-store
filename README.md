@@ -3,7 +3,8 @@
 Ubuntu 10.04 (Lucid Lynx) came out in 2010. Its package servers have moved away, and
 most websites refuse its Firefox. This project brings both back: an app store you run
 yourself, and [Retro Web](#browsing-https-websites-on-1004), which opens today's HTTPS
-websites in Firefox 3.6.
+websites in Firefox 3.6. Retro Web also works without the store:
+**[download it here](https://github.com/NumberizeGaming/retro-store/releases)**.
 
 ![LBreakout2, installed from the store, running on Ubuntu 10.04](docs/real-10.04-desktop.png)
 
@@ -282,10 +283,14 @@ Firefox 3.6 --http, inside the computer--> proxy --TLS 1.3, certificate checked-
   **It is for reading, not for passwords.**
 - It fixes the connection, not the browser: websites built on modern JavaScript still
   look broken.
+- Big pages need patience, because every picture gets its own connection. In a virtual
+  machine with one processor, a long Wikipedia article took 30 to 40 seconds to appear.
 - The store itself does not need it. It works over plain HTTP.
 
-**Only want Retro Web?** You do not need a store for it. On a PC with Docker, build the
-three packages (use `amd64` for a 64-bit 10.04):
+**Only want Retro Web?** You do not need a store for it. [Download it](https://github.com/NumberizeGaming/retro-store/releases)
+and follow the steps there.
+
+Or build the three packages yourself on a PC with Docker (use `amd64` for a 64-bit 10.04):
 
 ```sh
 build/build-package.sh ca-certificates-retro
@@ -365,8 +370,8 @@ python3 -m pytest tests
 ```
 
 These cover the storefront. The client, Retro Web and the packages were tested by hand
-on 32-bit Ubuntu 10.04, including a real desktop in VirtualBox. The 64-bit packages have
-not been tried on a 64-bit 10.04 yet.
+on 32-bit Ubuntu 10.04, including a real desktop in VirtualBox. On 64-bit 10.04, only
+Retro Web was tried.
 
 ## Licence
 
